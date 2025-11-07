@@ -1,13 +1,16 @@
+import { SchedulerService } from "./services/SchedulerService.js";
 import knex from "./db/knexInstance.js";
-import { WBApiService } from "./services/WBApiService.js";
 
 /**
  * Основная функция приложения:
  *
  * 1. Запускает миграции базы данных.
- * 2. Собирает данные WB и сохраняет их (UPSERT) в БД.
- * 3. Отображает сохраненные данные для проверки.
- * 4. Закрывает соединение с БД.
+ * 2. Инициализирует планировщик (SchedulerService), который берет на себя:
+ *
+ * - Сбор данных (Ежечасно).
+ * - Экспорт данных (Ежедневно).
+ *
+ * 3. Приложение остается активным для работы планировщика.
  */
 async function main() {
     try {
@@ -16,19 +19,16 @@ async function main() {
         await knex.migrate.latest();
         console.log("DB migration completed successfully.");
 
-        // 2. Сбор данных WB и сохранение в БД
-        // await WBApiService.fetchAndSaveTariffs();
+        // 2. Запуск планировщика, который управляет сбором и экспортом
+        SchedulerService.initialize();
 
-        // 3. Отображение сохраненных данных для проверки
-        await WBApiService.displayAllTariffs();
-
-        // 4. Завершение работы Knex
-        await knex.destroy();
-        console.log("Database connection closed.");
+        // Важно: Мы не вызываем knex.destroy(), так как приложение должно оставаться активным
+        // для работы планировщика и постоянного доступа к БД.
     } catch (error) {
         console.error("Critical error in main application:", error);
-        // Важно закрыть Knex даже при ошибке
+        // В случае критической ошибки, пытаемся закрыть Knex
         await knex.destroy().catch(() => {});
+        process.exit(1);
     }
 }
 

@@ -29,6 +29,7 @@
     "author": "lucard17",
     "license": "ISC",
     "dependencies": {
+        "@types/node-cron": "^3.0.11",
         "axios": "^1.13.2",
         "commander": "^13.1.0",
         "date-fns": "^4.1.0",
@@ -36,6 +37,7 @@
         "googleapis": "^144.0.0",
         "knex": "^3.0.1",
         "log4js": "^6.9.1",
+        "node-cron": "^4.2.1",
         "pg": "^8.11.3",
         "zod": "^3.23.8"
     },
