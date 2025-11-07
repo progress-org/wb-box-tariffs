@@ -76,5 +76,5 @@ services:
         max-size: 10m
         max-file: 5
 
-    command: [ "npm", "run", "start" ]
+    command: sh -c "npm run migrate && npm run start"
     restart: unless-stopped
