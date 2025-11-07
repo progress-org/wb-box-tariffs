@@ -1,13 +1,11 @@
-import { GoogleSpreadsheet, GoogleSpreadsheetWorksheet } from "google-spreadsheet";
+import { GoogleSpreadsheet } from "google-spreadsheet";
 import { JWT } from "google-auth-library";
 import { google } from "googleapis";
-import knex from "../db/knexInstance.js";
 import * as dotenv from "dotenv";
 import { TariffModel } from "../db/models/TariffModel.js";
 import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import { Knex } from "knex";
 
 // Загрузка переменных окружения
 dotenv.config();

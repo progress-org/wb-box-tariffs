@@ -1,5 +1,4 @@
 import knex from "../knexInstance.js";
-import { Knex } from "knex";
 
 export interface Tariff {
     wb_id: number;
