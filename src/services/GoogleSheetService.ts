@@ -1,6 +1,6 @@
 import { GoogleSpreadsheet, GoogleSpreadsheetWorksheet } from "google-spreadsheet";
 import { JWT } from "google-auth-library";
-import { google } from "googleapis"; // НОВЫЙ ИМПОРТ: Клиент Google API
+import { google } from "googleapis";
 import knex from "../db/knexInstance.js";
 import * as dotenv from "dotenv";
 import { TariffModel } from "../db/models/TariffModel.js";
@@ -12,7 +12,6 @@ import { Knex } from "knex";
 // Загрузка переменных окружения
 dotenv.config();
 
-// Добавляем интерфейс для структуры файла ключа сервисного аккаунта
 interface ServiceAccountCredentials {
     client_email: string;
     private_key: string;
@@ -59,9 +58,10 @@ export class GoogleSheetService {
             return { doc, auth: serviceAccountAuth };
         } catch (e) {
             const errorObject = e as Error & { code?: string };
-            const errorMessage = errorObject.code === "ENOENT" ? `Файл не найден по пути: ${errorObject.message}` : errorObject.message;
+            // Более краткая обработка ошибки.
+            const errorMessage = errorObject.code === "ENOENT" ? `Файл ключа не найден по пути: ${this.KEYFILE_PATH}` : errorObject.message;
 
-            console.error("[Sheets] Ошибка при авторизации. Проверьте путь к ключу и его содержимое:", errorMessage);
+            console.error("[Sheets] Ошибка авторизации. Проверьте ключ и его содержимое:", errorMessage);
             throw new Error("Authentication failed.");
         }
     }
@@ -80,18 +80,19 @@ export class GoogleSheetService {
         const rows = tariffs.map((tariff) => [
             String(tariff.wb_id),
             String(tariff.name),
+            // Фиксируем коэффициент до 4 знаков
             Number(tariff.coefficient).toFixed(4),
+            // Получаем только дату
             new Date(tariff.rate_date).toISOString().split("T")[0],
         ]);
 
         return rows;
     }
 
-    /** Основной метод для экспорта всех тарифов в Google Sheet. Использует ПРЯМОЙ Sheets API Client для максимальной стабильности. */
+    /** Основной метод для экспорта всех тарифов в Google Sheet. Использует прямой Sheets API Client. */
     public static async exportTariffsToSheets(): Promise<void> {
         console.log("[Sheets] Запуск операции экспорта тарифов...");
         try {
-            // Аутентификация, которая возвращает doc и JWT-клиент
             const { doc, auth } = await this.getAuthAndDoc();
             const dataRows = await this.getFormattedTariffs();
 
@@ -100,57 +101,50 @@ export class GoogleSheetService {
                 return;
             }
 
-            // Получаем первый лист
             const sheet = doc.sheetsByIndex[0];
 
-            console.log(`[Sheets] Запись данных в лист: ${sheet.title} (ID: ${sheet.sheetId})...`);
+            console.log(`[Sheets] Запись данных в лист: ${sheet.title}...`);
 
-            // Создаем полный массив данных, включая заголовок как первую строку
+            // Создаем полный массив данных, включая заголовок
             const rowsToExport = [this.HEADERS, ...dataRows];
             const numRows = rowsToExport.length;
             const numCols = this.HEADERS.length;
 
-            // Определяем диапазон, который нужно обновить (например, 'A1:D71')
+            // Определяем диапазон, который нужно обновить
             const endCol = String.fromCharCode(65 + numCols - 1); // 65 = 'A'
-            // Включаем название листа в диапазон, чтобы исключить ошибки, связанные с ID
             const range = `${sheet.title}!A1:${endCol}${numRows}`;
 
-            console.log("[Sheets] Использование ПРЯМОГО Google Sheets API Client...");
+            console.log("[Sheets] Обновление диапазона через прямой Google Sheets API Client...");
             console.log(`[Sheets] Обновление диапазона: ${range} (${numRows} строк x ${numCols} столбцов)`);
 
-            // 1. Создание прямого клиента Sheets API, передавая JWT-клиент в качестве авторизации
-            // ФИНАЛЬНОЕ ИСПРАВЛЕНИЕ ТИПИЗАЦИИ: Используем 'as any' для обхода ошибки TypeScript
+            // Создание прямого клиента Sheets API
+            // Обход ошибки TypeScript с помощью 'as any'
             const sheets = google.sheets({ version: "v4", auth } as any);
 
-            // 2. Выполнение прямого вызова API values.update
+            // Выполнение вызова API values.update
             const response = await sheets.spreadsheets.values.update({
                 spreadsheetId: this.SHEET_ID,
                 range: range,
                 valueInputOption: "USER_ENTERED",
-                // Для прямого API-вызова данные передаются в 'requestBody'
                 requestBody: {
                     values: rowsToExport,
                 },
             });
 
-            // Результат находится в response.data
             const updatedCells = response.data.updatedCells;
 
-            console.log(`[Sheets] Успешный ответ API: обновлено ${updatedCells} ячеек.`);
-            console.log(`[Sheets] Успешно записано ${dataRows.length} строк в Google Sheet. Экспорт завершен.`);
+            console.log(`[Sheets] Успешно записано ${dataRows.length} строк (обновлено ${updatedCells} ячеек). Экспорт завершен.`);
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : String(error);
             console.error("[Sheets] Критическая ошибка при экспорте в Google Sheets:", errorMessage);
 
-            // ЛОГИРОВАНИЕ ПОЛНОГО ТРЕЙСА ОШИБКИ ДЛЯ ДИАГНОСТИКИ
+            // Минимальная диагностика ошибки
             if (error instanceof Error && error.stack) {
-                console.error("[Sheets] Stack Trace:", error.stack);
-            } else if (error && typeof error === "object") {
-                console.error("[Sheets] Детали ошибки (не-Error объект):", JSON.stringify(error, null, 2));
+                console.error("[Sheets] Детали:", error.stack.split("\n")[0]);
             }
 
             if (this.SERVICE_ACCOUNT_EMAIL) {
-                console.log(`[Sheets] Убедитесь, что сервисный аккаунт (${this.SERVICE_ACCOUNT_EMAIL}) имеет права редактора в таблице.`);
+                console.log(`[Sheets] NOTE: Убедитесь, что сервисный аккаунт (${this.SERVICE_ACCOUNT_EMAIL}) имеет права редактора в таблице.`);
             }
         }
     }

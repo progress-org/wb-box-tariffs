@@ -2,14 +2,7 @@ import cron from "node-cron";
 import { WBApiService } from "./WBApiService.js";
 import { GoogleSheetService } from "./GoogleSheetService.js";
 
-/**
- * SchedulerService отвечает за запуск задач по расписанию.
- *
- * - Расписание:
- *
- * 1. Сбор тарифов WB: Ежечасно (0 минут каждого часа)
- * 2. Экспорт в Google Sheets: Ежедневно (в 00:05)
- */
+/** SchedulerService отвечает за запуск задач по расписанию. Обеспечивает ежечасный сбор тарифов WB и ежедневный экспорт в Google Sheets. */
 export class SchedulerService {
     /** Запускает инициализационные задачи и настраивает cron-планировщик. */
     public static initialize(): void {
@@ -18,8 +11,7 @@ export class SchedulerService {
         // Запуск немедленных задач для получения первых данных
         this.runInitialJobs();
 
-        // 1. Задача: Ежечасный сбор тарифов Wildberries
-        // Выполняется в 00 минут каждого часа (например, 13:00, 14:00 и т.д.)
+        // Ежечасный сбор тарифов Wildberries (в 00 минут каждого часа)
         cron.schedule(
             "0 * * * *",
             () => {
@@ -29,16 +21,15 @@ export class SchedulerService {
                     .catch((error) => console.error("[Scheduler] Ошибка при ежечасном сборе:", error));
             },
             {
-                timezone: "Europe/Moscow", // Используем часовой пояс Москвы
+                timezone: "Europe/Moscow",
             },
         );
 
-        // 2. Задача: Ежедневный экспорт в Google Sheets
-        // Выполняется каждый день в 00:05
+        // Ежедневный экспорт в Google Sheets (в 00:05)
         cron.schedule(
             "5 0 * * *",
             () => {
-                console.log("[Scheduler] Запуск ежедневного экспорта в Google Sheets..."); // <-- ДОБАВЛЕНО
+                console.log("[Scheduler] Запуск ежедневного экспорта в Google Sheets...");
                 GoogleSheetService.exportTariffsToSheets()
                     .then(() => console.log("[Scheduler] Ежедневный экспорт завершен."))
                     .catch((error) => console.error("[Scheduler] Ошибка при ежедневном экспорте:", error));
@@ -55,15 +46,12 @@ export class SchedulerService {
     private static runInitialJobs(): void {
         console.log("[Scheduler] Выполнение первоначального сбора данных...");
 
-        // 1. Первоначальный сбор тарифов
         WBApiService.fetchAndSaveTariffs()
             .then(() => {
                 console.log("[Scheduler] Первоначальный сбор завершен.");
 
-                // Отображение данных для проверки после первого сбора
                 WBApiService.displayAllTariffs();
 
-                // 2. Первоначальный экспорт
                 console.log("[Scheduler] Выполнение первоначального экспорта в Google Sheets...");
                 return GoogleSheetService.exportTariffsToSheets();
             })

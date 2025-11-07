@@ -2,28 +2,19 @@ import { SchedulerService } from "./services/SchedulerService.js";
 import knex from "./db/knexInstance.js";
 
 /**
- * Основная функция приложения:
- *
- * 1. Запускает миграции базы данных.
- * 2. Инициализирует планировщик (SchedulerService), который берет на себя:
- *
- * - Сбор данных (Ежечасно).
- * - Экспорт данных (Ежедневно).
- *
- * 3. Приложение остается активным для работы планировщика.
+ * Основная точка входа в приложение. Запускает миграции базы данных и инициализирует планировщик для сбора тарифов (ежечасно) и экспорта в Google Sheets
+ * (ежедневно).
  */
 async function main() {
     try {
-        // 1. Инициализация и миграции базы данных
         console.log("Starting DB migration...");
         await knex.migrate.latest();
         console.log("DB migration completed successfully.");
 
-        // 2. Запуск планировщика, который управляет сбором и экспортом
         SchedulerService.initialize();
 
-        // Важно: Мы не вызываем knex.destroy(), так как приложение должно оставаться активным
-        // для работы планировщика и постоянного доступа к БД.
+        // Приложение остается активным для работы планировщика.
+        // Не вызываем knex.destroy()
     } catch (error) {
         console.error("Critical error in main application:", error);
         // В случае критической ошибки, пытаемся закрыть Knex

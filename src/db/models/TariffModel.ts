@@ -12,9 +12,9 @@ export interface Tariff {
 export class TariffModel {
     private static TABLE = "tariffs";
 
-    /** Выполняет операцию UPSERT (INSERT OR UPDATE) для тарифа, используя UNIQUE индекс на (wb_id, rate_date). */
+    /** Выполняет UPSERT (INSERT OR UPDATE) тарифа, используя уникальный индекс на (wb_id, rate_date). */
     public static async upsert(tariff: Tariff): Promise<void> {
-        // Knex не имеет встроенного upsert, поэтому используем raw SQL для PostgreSQL
+        // Knex не поддерживает upsert "из коробки", используем raw SQL для PostgreSQL
         try {
             await knex.raw(
                 `
@@ -30,16 +30,15 @@ export class TariffModel {
                 [tariff.wb_id, tariff.name, tariff.coefficient, tariff.rate_date, JSON.stringify(tariff.data_dump)],
             );
         } catch (error) {
-            // --- ИСПРАВЛЕННЫЙ БЛОК CATCH ---
-            // Проверяем, является ли ошибка экземпляром Error, чтобы безопасно получить .message
+            // Ошибка при upsert. Безопасно получаем сообщение.
             const errorMessage = error instanceof Error ? error.message : String(error);
             console.error(`[DB Error] Failed to upsert tariff ${tariff.wb_id}:`, errorMessage);
         }
     }
 
-    /** - Получает все тарифы за самую позднюю дату в таблице (самые свежие данные), отсортированные по возрастанию коэффициента. */
+    /** - Получает все тарифы за самую позднюю дату в таблице. Используется для получения самого свежего набора данных, независимо от текущей даты. */
     public static async getLatestTariffs(): Promise<Tariff[]> {
-        // 1. Находим самую позднюю дату тарифа, которая есть в таблице
+        // Находим максимальную дату rate_date, которая есть в БД
         const latestDateQuery = await knex(this.TABLE).max("rate_date as max_date").first();
 
         const latestDate = latestDateQuery ? latestDateQuery.max_date : null;
@@ -48,7 +47,7 @@ export class TariffModel {
             return [];
         }
 
-        // 2. Выбираем все тарифы, соответствующие этой самой поздней дате
-        return knex(this.TABLE).select("*").where("rate_date", latestDate).orderBy("coefficient", "asc"); // Сортировка по возрастанию коэффициента
+        // Выбираем все тарифы по этой максимальной дате
+        return knex(this.TABLE).select("*").where("rate_date", latestDate).orderBy("coefficient", "asc");
     }
 }
