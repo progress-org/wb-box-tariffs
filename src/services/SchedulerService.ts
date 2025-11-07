@@ -1,6 +1,6 @@
 import cron from "node-cron";
 import { WBApiService } from "./WBApiService.js";
-// import { GoogleSheetService } from './GoogleSheetService.js'; // Убрано, пока не реализован
+import { GoogleSheetService } from "./GoogleSheetService.js";
 
 /**
  * SchedulerService отвечает за запуск задач по расписанию.
@@ -33,13 +33,15 @@ export class SchedulerService {
             },
         );
 
-        // 2. Задача: Ежедневный экспорт в Google Sheets (Заглушка)
+        // 2. Задача: Ежедневный экспорт в Google Sheets
         // Выполняется каждый день в 00:05
         cron.schedule(
             "5 0 * * *",
             () => {
-                console.log("[Scheduler] Запуск ежедневного экспорта в Google Sheets (ЗАГЛУШКА)...");
-                this.exportDataPlaceholder();
+                console.log("[Scheduler] Запуск ежедневного экспорта в Google Sheets..."); // <-- ДОБАВЛЕНО
+                GoogleSheetService.exportTariffsToSheets()
+                    .then(() => console.log("[Scheduler] Ежедневный экспорт завершен."))
+                    .catch((error) => console.error("[Scheduler] Ошибка при ежедневном экспорте:", error));
             },
             {
                 timezone: "Europe/Moscow",
@@ -61,14 +63,11 @@ export class SchedulerService {
                 // Отображение данных для проверки после первого сбора
                 WBApiService.displayAllTariffs();
 
-                // 2. Первоначальный экспорт (Заглушка)
-                this.exportDataPlaceholder();
+                // 2. Первоначальный экспорт
+                console.log("[Scheduler] Выполнение первоначального экспорта в Google Sheets...");
+                return GoogleSheetService.exportTariffsToSheets();
             })
-            .catch((error) => console.error("[Scheduler] Ошибка при первоначальном сборе:", error));
-    }
-
-    /** Временная функция-заглушка для экспорта. */
-    private static exportDataPlaceholder(): void {
-        console.log("[Scheduler] (ЗАГЛУШКА) Вызван экспорт данных.");
+            .then(() => console.log("[Scheduler] Первоначальный экспорт завершен."))
+            .catch((error) => console.error("[Scheduler] Ошибка при первоначальном сборе/экспорте:", error));
     }
 }

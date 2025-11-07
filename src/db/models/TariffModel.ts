@@ -30,16 +30,25 @@ export class TariffModel {
                 [tariff.wb_id, tariff.name, tariff.coefficient, tariff.rate_date, JSON.stringify(tariff.data_dump)],
             );
         } catch (error) {
+            // --- ИСПРАВЛЕННЫЙ БЛОК CATCH ---
             // Проверяем, является ли ошибка экземпляром Error, чтобы безопасно получить .message
             const errorMessage = error instanceof Error ? error.message : String(error);
             console.error(`[DB Error] Failed to upsert tariff ${tariff.wb_id}:`, errorMessage);
         }
     }
 
-    /** Получает все тарифы за текущий день, отсортированные по возрастанию коэффициента. */
+    /** - Получает все тарифы за самую позднюю дату в таблице (самые свежие данные), отсортированные по возрастанию коэффициента. */
     public static async getLatestTariffs(): Promise<Tariff[]> {
-        const today = new Date().toISOString().split("T")[0];
+        // 1. Находим самую позднюю дату тарифа, которая есть в таблице
+        const latestDateQuery = await knex(this.TABLE).max("rate_date as max_date").first();
 
-        return knex(this.TABLE).select("*").where("rate_date", today).orderBy("coefficient", "asc"); // Сортировка по возрастанию коэффициента
+        const latestDate = latestDateQuery ? latestDateQuery.max_date : null;
+
+        if (!latestDate) {
+            return [];
+        }
+
+        // 2. Выбираем все тарифы, соответствующие этой самой поздней дате
+        return knex(this.TABLE).select("*").where("rate_date", latestDate).orderBy("coefficient", "asc"); // Сортировка по возрастанию коэффициента
     }
 }
