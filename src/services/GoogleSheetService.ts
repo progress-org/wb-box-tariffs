@@ -23,7 +23,7 @@ export class GoogleSheetService {
     private static readonly SERVICE_ACCOUNT_EMAIL = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
 
     // Заголовки для листа Google Sheets
-    private static readonly HEADERS = ["ID Склада (Хэш)", "Название Склада", "Коэффициент Доставки", "Дата Вступления в Силу"];
+    public static readonly HEADERS = ["ID склада (хэш)", "Название склада", "Коэффициент доставки", "Дата актуальности тарифа"];
 
     /** Выполняет авторизацию и возвращает JWT-клиент и объект GoogleSpreadsheet. */
     private static async getAuthAndDoc(): Promise<{ doc: GoogleSpreadsheet; auth: JWT }> {

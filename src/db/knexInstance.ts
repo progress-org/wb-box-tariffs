@@ -1,6 +1,6 @@
 import knex, { Knex } from "knex";
 // Используем .ts для работы с tsx в режиме dev
-import knexConfig from "../config/knex/knexfile.js";
+import knexConfig from "../knexfile.js";
 import * as dotenv from "dotenv";
 
 dotenv.config();

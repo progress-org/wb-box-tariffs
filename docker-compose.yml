@@ -1,5 +1,4 @@
-# provide a name if you wish
-# name: btlz-test
+name: wb-tariff-exporter
 
 networks:
   postgres-net:
@@ -61,6 +60,23 @@ services:
       PORT: ${APP_PORT}
       NODE_ENV: production
 
+      # -----------------------------------------------
+      #  Переменные WB API (подтягиваются из .env)
+      # -----------------------------------------------
+      WB_API_KEY: ${WB_API_KEY}
+      WB_TARIFS_URL: ${WB_TARIFS_URL}
+
+      # -----------------------------------------------
+      #  Переменные Google Sheets (подтягиваются из .env)
+      # -----------------------------------------------
+      SHEET_ID: ${SHEET_ID}
+      # ВАЖНО: Указываем путь, по которому файл будет доступен ВНУТРИ контейнера
+      GOOGLE_KEYFILE_PATH: ./google-key.json
+
+    volumes:
+      # Монтируем ваш локальный файл (слева) в нужный путь внутри контейнера (справа)
+      - ./google-key.json:/app/google-key.json
+
     ports:
       - ${APP_PORT}:${APP_PORT}
 
@@ -76,5 +92,7 @@ services:
         max-size: 10m
         max-file: 5
 
+    # КОМАНДА ЗАПУСКА: Последовательно выполняет сборку, миграцию и старт приложения.
     command: sh -c "npm run migrate && npm run start"
+    # ----------------------------------------------------------------------------------
     restart: unless-stopped

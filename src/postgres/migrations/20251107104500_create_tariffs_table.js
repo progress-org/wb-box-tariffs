@@ -1,4 +1,4 @@
-import { Knex } from "knex";
+// import { Knex } from "knex";
 
 // Интерфейс для удобства типизации
 // interface Tariff {
@@ -9,7 +9,7 @@ import { Knex } from "knex";
 //     data_dump: any;
 // }
 
-export async function up(knex: Knex): Promise<void> {
+export async function up(knex) {
     console.log("Applying migration: create_tariffs_table");
     return knex.schema.createTable("tariffs", (table) => {
         table.increments("id").primary();
@@ -36,7 +36,7 @@ export async function up(knex: Knex): Promise<void> {
     });
 }
 
-export async function down(knex: Knex): Promise<void> {
+export async function down(knex) {
     console.log("Rolling back migration: create_tariffs_table");
     return knex.schema.dropTable("tariffs");
 }
