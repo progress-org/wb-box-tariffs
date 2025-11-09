@@ -12,6 +12,8 @@ export class WBApiService {
     /** Извлекает данные о тарифах Wildberries и сохраняет их в базу данных. */
     public static async fetchAndSaveTariffs(): Promise<void> {
         if (!WB_TARIFS_URL || !WB_API_KEY) {
+            // В случае отсутствия конфигурации, логируем, но не пробрасываем ошибку,
+            // так как это ошибка конфигурации, а не сбоя выполнения.
             console.error("[WB API] WB_TARIFS_URL или WB_API_KEY не установлены в .env. Пропуск сбора данных.");
             return;
         }
@@ -45,34 +47,59 @@ export class WBApiService {
             const directRateDate = data.date || data.dtTillMax;
 
             if (!Array.isArray(directWarehouseList) || !directRateDate) {
-                console.error("[WB API] Критическая ошибка: Не удалось найти массив тарифов в ответе WB API.");
-                return;
+                // FIX: Пробрасываем ошибку, если не удалось найти данные,
+                // чтобы планировщик знал о сбое парсинга.
+                const errorMessage = "[WB API] Критическая ошибка: Не удалось найти массив тарифов в ответе WB API.";
+                console.error(errorMessage);
+                throw new Error(errorMessage);
             }
 
             console.log("[WB API] Использована прямая структура ответа (warehouses/date).");
             return WBApiService.processTariffs(directWarehouseList, directRateDate);
         } catch (error) {
-            if (axios.isAxiosError(error) && error.response) {
-                const status = error.response.status;
-                const statusText = error.response.statusText;
-                const errorData = JSON.stringify(error.response.data || {});
-                throw new Error(`\n\nОшибка WB API: HTTP ${status} (${statusText}). Ответ: ${errorData.substring(0, 200)}...`);
+            if (axios.isAxiosError(error)) {
+                if (error.response) {
+                    // Обработка HTTP ошибок (4xx, 5xx)
+                    const status = error.response.status;
+                    const statusText = error.response.statusText;
+                    const errorData = JSON.stringify(error.response.data || {});
+                    throw new Error(`\n\nОшибка WB API: HTTP ${status} (${statusText}). Ответ: ${errorData.substring(0, 200)}...`);
+                } else {
+                    // FIX: Обработка сетевых ошибок (timeout, disconnect) и их проброс.
+                    const errorMessage = `Сетевая ошибка WB API: ${error.message}`;
+                    console.error("[WB API] Критическая сетевая ошибка:", errorMessage);
+                    throw new Error(errorMessage);
+                }
             }
-            console.error("[WB API] Критическая ошибка при сборе и сохранении тарифов:", error instanceof Error ? error.message : String(error));
+
+            // Обработка других, не Axios ошибок (ошибки парсинга JSON, ошибок внутри .processTariffs и т.д.)
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            console.error("[WB API] Неизвестная критическая ошибка:", errorMessage);
+
+            // Пробрасываем ошибку дальше
+            throw new Error(`WB API collection failed due to unknown error: ${errorMessage}`);
         }
     }
 
     /** Обрабатывает полученный список тарифов и сохраняет их в БД с использованием UPSERT. */
     private static async processTariffs(warehouseList: any[], rateDateString: string): Promise<void> {
-        const rateDate = new Date(rateDateString).toISOString().split("T")[0]; // YYYY-MM-DD
+        // Убедимся, что дата валидна.
+        const dateObj = new Date(rateDateString);
+        if (isNaN(dateObj.getTime())) {
+            throw new Error(`Недопустимая строка даты тарифов: ${rateDateString}`);
+        }
+
+        const rateDate = dateObj.toISOString().split("T")[0]; // YYYY-MM-DD
         let processedCount = 0;
 
         const upsertPromises: Promise<void>[] = [];
 
         for (const item of warehouseList) {
             const wb_id = WBApiService.simpleHash(item.warehouseName);
+            // Используем 'boxDeliveryCoefExpr' или другой подходящий ключ, если структура изменится
             const coefficientStr = item.boxDeliveryCoefExpr;
 
+            // Обработка коэффициента, включая "-" и запятые
             const coefficient = coefficientStr && coefficientStr !== "-" ? parseFloat(coefficientStr.replace(",", ".")) : 0;
 
             const tariffData: Tariff = {
@@ -117,6 +144,7 @@ export class WBApiService {
             console.log("--- [DB] Запрос завершен ---\n");
         } catch (error) {
             console.error("[DB] Ошибка при отображении тарифов:", error);
+            // Не пробрасываем ошибку, так как это вспомогательная функция отображения
         }
     }
 

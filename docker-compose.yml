@@ -59,6 +59,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       PORT: ${APP_PORT}
       NODE_ENV: production
+      TZ: Europe/Moscow
 
       # -----------------------------------------------
       #  Переменные WB API (подтягиваются из .env)
@@ -69,7 +70,7 @@ services:
       # -----------------------------------------------
       #  Переменные Google Sheets (подтягиваются из .env)
       # -----------------------------------------------
-      SHEET_ID: ${SHEET_ID}
+      SHEET_IDS: ${SHEET_IDS}
       # ВАЖНО: Указываем путь, по которому файл будет доступен ВНУТРИ контейнера
       GOOGLE_KEYFILE_PATH: ./google-key.json
 

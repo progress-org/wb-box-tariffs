@@ -18,7 +18,8 @@ export class SchedulerService {
                 console.log("[Scheduler] Запуск ежечасного сбора тарифов...");
                 WBApiService.fetchAndSaveTariffs()
                     .then(() => console.log("[Scheduler] Ежечасный сбор завершен."))
-                    .catch((error) => console.error("[Scheduler] Ошибка при ежечасном сборе:", error));
+                    // Улучшенное логирование: выводим только сообщение об ошибке
+                    .catch((error) => console.error("[Scheduler] Ошибка при ежечасном сборе:", error.message || error));
             },
             {
                 timezone: "Europe/Moscow",
@@ -32,7 +33,8 @@ export class SchedulerService {
                 console.log("[Scheduler] Запуск ежедневного экспорта в Google Sheets...");
                 GoogleSheetService.exportTariffsToSheets()
                     .then(() => console.log("[Scheduler] Ежедневный экспорт завершен."))
-                    .catch((error) => console.error("[Scheduler] Ошибка при ежедневном экспорте:", error));
+                    // Улучшенное логирование: выводим только сообщение об ошибке
+                    .catch((error) => console.error("[Scheduler] Ошибка при ежедневном экспорте:", error.message || error));
             },
             {
                 timezone: "Europe/Moscow",
@@ -56,6 +58,7 @@ export class SchedulerService {
                 return GoogleSheetService.exportTariffsToSheets();
             })
             .then(() => console.log("[Scheduler] Первоначальный экспорт завершен."))
-            .catch((error) => console.error("[Scheduler] Ошибка при первоначальном сборе/экспорте:", error));
+            // Улучшенное логирование: выводим только сообщение об ошибке
+            .catch((error) => console.error("[Scheduler] Ошибка при первоначальном сборе/экспорте:", error.message || error));
     }
 }
