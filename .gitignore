@@ -2,6 +2,5 @@ node_modules
 .local
 .env
 dist
-*.json
 *.txt
-google-keyfile.json
+google-key*.json
